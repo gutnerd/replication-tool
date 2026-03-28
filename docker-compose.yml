@@ -1,0 +1,87 @@
+# Dev-only: trust auth on the Docker network. Use real credentials in production.
+# Database: replication_demo, user/password: postgres/postgres
+# Primary : localhost:${PRIMARY_PORT:-5432}  (see .env for defaults)
+# Replica : localhost:${SUBSCRIBER_PORT:-5433}
+#
+# Repo .env sets 15432/15433 so host port 5432 can stay free. Override in .env if needed.
+#
+# App: replication-debugger.json / replication-debugger.docker.json use the same host ports as .env
+#
+# Two streams: subscription sub_a / sub_b each use a publication of the same name (see docker/setup-replication.sh).
+#
+# First start: docker compose up -d
+# Reset data: docker compose down -v && docker compose up -d
+
+services:
+  primary:
+    image: postgres:16.3-bookworm
+    container_name: replication-primary
+    ports:
+      - "${PRIMARY_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: replication_demo
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - primary_data:/var/lib/postgresql/data
+      - ./docker/primary/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_wal_senders=16
+      - -c
+      - max_replication_slots=16
+      - -c
+      - max_logical_replication_workers=8
+      - -c
+      - listen_addresses=*
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d replication_demo"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  subscriber:
+    image: postgres:16.3-bookworm
+    container_name: replication-subscriber
+    ports:
+      - "${SUBSCRIBER_PORT:-5433}:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: replication_demo
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - subscriber_data:/var/lib/postgresql/data
+      - ./docker/subscriber/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    command:
+      - postgres
+      - -c
+      - listen_addresses=*
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d replication_demo"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  replication-setup:
+    image: postgres:16.3-bookworm
+    container_name: replication-setup
+    depends_on:
+      primary:
+        condition: service_healthy
+      subscriber:
+        condition: service_healthy
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ./docker/setup-replication.sh:/setup.sh:ro
+    entrypoint: ["/bin/bash", "/setup.sh"]
+    restart: "no"
+
+volumes:
+  primary_data:
+  subscriber_data:

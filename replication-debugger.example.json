@@ -1,0 +1,9 @@
+{
+  "environments": [
+    {
+      "name": "local",
+      "primary": "jdbc:postgresql://localhost:5432/mydb?user=postgres&password=secret",
+      "subscriber": "jdbc:postgresql://localhost:5433/mydb?user=postgres&password=secret"
+    }
+  ]
+}

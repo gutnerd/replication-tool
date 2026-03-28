@@ -1,0 +1,9 @@
+{
+  "environments": [
+    {
+      "name": "docker",
+      "primary": "jdbc:postgresql://localhost:15432/replication_demo?user=postgres&password=postgres",
+      "subscriber": "jdbc:postgresql://localhost:15433/replication_demo?user=postgres&password=postgres"
+    }
+  ]
+}

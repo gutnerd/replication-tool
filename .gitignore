@@ -1,0 +1,26 @@
+.gradle/
+build/
+.idea/
+*.iml
+replication-debugger.json
+.env
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.out
+vendor/
+
+# OS / editor
+.DS_Store
+*.swp
+*~
+
+# Go binaries (default build output names)
+/replication-debugger
+/replication-restart
